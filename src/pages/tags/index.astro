@@ -1,0 +1,177 @@
+---
+import { getTaxonomyTermsWithCacheHint } from "emdash";
+import Base from "../../layouts/Base.astro";
+
+// Full tag directory: every term on the "tag" taxonomy with its post count.
+// Terms with zero posts are still listed -- a stack with no write-ups yet is
+// a useful signal -- but they sort to the bottom.
+const termsResult = await getTaxonomyTermsWithCacheHint("tag", {
+	includeCounts: true,
+});
+if (Astro.cache?.enabled) Astro.cache.set(termsResult.cacheHint);
+
+const terms = [...termsResult.data].sort(
+	(a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label),
+);
+const withPosts = terms.filter((term) => (term.count ?? 0) > 0);
+const withoutPosts = terms.filter((term) => (term.count ?? 0) === 0);
+---
+
+<Base title="Tags" description="Every stack and topic covered on this site.">
+	<header class="band intro">
+		<div class="frame archive-intro">
+			<div class="archive-intro__text">
+				<p class="eyebrow">Directory</p>
+				<h1 class="intro__title">Tags</h1>
+				<p class="intro__lead">
+					Every stack and topic on the site, with post counts. Pick one to
+					filter the archive.
+				</p>
+			</div>
+			<a href="/posts" class="arrow-link">
+				All posts
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14"></path>
+					<path d="m12 5 7 7-7 7"></path>
+				</svg>
+			</a>
+		</div>
+	</header>
+
+	<section class="band section">
+		<div class="frame">
+			{
+				terms.length === 0 ? (
+					<div class="empty-state">
+						<h2 class="empty-state__title">No tags yet</h2>
+						<p class="empty-state__text">
+							Tags appear here once posts use them.
+						</p>
+					</div>
+				) : (
+					<>
+						<ul class="tag-directory" aria-label="Tags with posts">
+							{withPosts.map((term) => (
+								<li>
+									<a href={`/tag/${term.slug}`} class="tag-directory__card">
+										<span class="tag-directory__label">{term.label}</span>
+										<span class="tag-directory__count">{term.count}</span>
+									</a>
+								</li>
+							))}
+						</ul>
+
+						{withoutPosts.length > 0 && (
+							<div class="tag-directory__rest">
+								<h2 class="eyebrow">Not covered yet</h2>
+								<ul class="chips" aria-label="Tags without posts">
+									{withoutPosts.map((term) => (
+										<li>
+											<a href={`/tag/${term.slug}`} class="chip">
+												{term.label}
+												<span class="tag-directory__count">
+													{term.count ?? 0}
+												</span>
+											</a>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+					</>
+				)
+			}
+		</div>
+	</section>
+</Base>
+
+<style>
+	.archive-intro {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		align-items: last baseline;
+		justify-content: space-between;
+		gap: var(--spacing-5) var(--spacing-10);
+	}
+
+	.archive-intro__text {
+		min-width: 0;
+	}
+
+	/* Cards: the same white-surface tiles as post cards, sized to content */
+	.tag-directory {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+		gap: var(--spacing-4);
+		list-style: none;
+	}
+
+	.tag-directory__card {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--spacing-3);
+		padding: var(--spacing-5) var(--spacing-5);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card);
+		color: var(--color-text);
+		text-decoration: none;
+		transition:
+			box-shadow var(--transition-base),
+			scale var(--transition-fast);
+	}
+
+	.tag-directory__card:hover {
+		box-shadow: var(--shadow-card-hover);
+	}
+
+	.tag-directory__card:active {
+		scale: 0.99;
+	}
+
+	.tag-directory__label {
+		min-width: 0;
+		font-weight: var(--font-weight-heading);
+		letter-spacing: var(--tracking-snug);
+		overflow-wrap: anywhere;
+	}
+
+	.tag-directory__count {
+		flex: none;
+		padding: 2px 8px;
+		border-radius: var(--radius-full);
+		background: var(--color-fill);
+		color: var(--color-muted);
+		font-family: var(--font-mono);
+		font-size: var(--font-size-label);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.tag-directory__rest {
+		margin-block-start: var(--spacing-10);
+		padding-block-start: var(--spacing-8);
+		border-block-start: 1px solid var(--color-border);
+	}
+
+	.tag-directory__rest h2 {
+		margin-block-end: var(--spacing-4);
+	}
+
+	.tag-directory__rest .chips {
+		flex-wrap: wrap;
+	}
+
+	.tag-directory__count {
+		margin-inline-start: var(--spacing-1);
+	}
+</style>
