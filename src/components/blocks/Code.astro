@@ -1,0 +1,125 @@
+---
+/**
+ * Portable Text code block renderer with Shiki dual-theme highlighting and
+ * client-side Mermaid diagrams.
+ *
+ * Registered as the `code` block type on <PortableText> so all YAML/HCL and
+ * architecture diagrams get the wide treatment, while prose stays at 48rem.
+ */
+import { codeToHtml } from "shiki";
+
+export interface Props {
+	node: {
+		_type: "code";
+		_key: string;
+		code: string;
+		language?: string;
+		filename?: string;
+	};
+}
+
+const { node } = Astro.props;
+
+if (!node?.code) {
+	return null;
+}
+
+const { code, filename } = node;
+const language = (node.language ?? "").trim().toLowerCase();
+const isMermaid = language === "mermaid" || language === "mmd";
+
+const shikiOptions = {
+	themes: { light: "github-light", dark: "github-dark" },
+	defaultColor: false,
+} as const;
+
+let highlighted: string | null = null;
+
+if (!isMermaid) {
+	try {
+		highlighted = await codeToHtml(code, {
+			...shikiOptions,
+			lang: language || "text",
+		});
+	} catch {
+		// Unknown/unsupported language: fall back to a plain, readable block.
+		highlighted = await codeToHtml(code, { ...shikiOptions, lang: "text" });
+	}
+}
+
+const label = filename || (language ? `Code: ${language}` : "Code");
+---
+
+{
+	isMermaid ? (
+		<div class="emdash-code code-wide content-wide max-w-5xl mermaid-block">
+			{filename && <div class="emdash-code-filename">{filename}</div>}
+			<pre class="mermaid" tabindex="0" role="region" aria-label="Architecture diagram">{code}</pre>
+		</div>
+	) : (
+		<div class="emdash-code code-wide content-wide max-w-5xl">
+			{filename && <div class="emdash-code-filename">{filename}</div>}
+			<div class="shiki-wrapper" tabindex="0" role="region" aria-label={label} set:html={highlighted} />
+		</div>
+	)
+}
+
+<style is:global>
+	.code-wide {
+		margin-block: 1.5rem;
+	}
+
+	.code-wide .shiki,
+	.code-wide .mermaid,
+	.code-wide .mermaid-output {
+		margin: 0;
+		padding: 1rem 1.25rem;
+		border-radius: var(--radius-lg);
+		overflow-x: auto;
+	}
+
+	.code-wide .shiki {
+		border-radius: var(--radius-lg);
+		box-shadow: inset 0 0 0 1px var(--color-border);
+	}
+
+	.code-wide .mermaid,
+	.code-wide .mermaid-output {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 8rem;
+		background: var(--color-surface);
+		box-shadow: var(--shadow-card);
+	}
+
+	.code-wide .mermaid svg,
+	.code-wide .mermaid-output svg {
+		max-width: 100%;
+		height: auto;
+	}
+
+	.code-wide .emdash-code-filename {
+		padding: 0.5rem 1.25rem;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		border-block-end: 1px solid var(--color-border);
+		background: var(--color-fill-strong);
+		color: var(--color-text-secondary);
+		font-family: var(--font-mono);
+		font-size: var(--font-size-label);
+	}
+
+	.code-wide .emdash-code-filename + * {
+		border-start-start-radius: 0;
+		border-start-end-radius: 0;
+	}
+
+	/* Source is briefly visible until Mermaid hydrates it into an SVG. */
+	.code-wide .mermaid:not([data-processed]),
+	.code-wide .mermaid[data-processed="error"] {
+		white-space: pre;
+		font-family: var(--font-mono);
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+</style>

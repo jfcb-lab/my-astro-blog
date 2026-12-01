@@ -1,0 +1,127 @@
+---
+/**
+ * Client-side Mermaid renderer. Include once per page; it is a no-op unless
+ * the page contains `pre.mermaid` blocks (see blocks/Code.astro).
+ */
+---
+
+<script>
+	type MermaidApi = typeof import("mermaid").default;
+
+	let mermaidPromise: Promise<MermaidApi> | null = null;
+	let renderToken = 0;
+
+	function currentTheme(): "light" | "dark" {
+		const root = document.documentElement;
+		if (root.classList.contains("dark")) return "dark";
+		if (root.classList.contains("light")) return "light";
+		return window.matchMedia("(prefers-color-scheme: dark)").matches
+			? "dark"
+			: "light";
+	}
+
+	function themeVariables(): Record<string, string> {
+		const styles = getComputedStyle(document.documentElement);
+		const value = (name: string, fallback: string) =>
+			styles.getPropertyValue(name).trim() || fallback;
+
+		return {
+			background: value("--color-surface", "#ffffff"),
+			primaryColor: value("--color-fill", "#f2f2f2"),
+			primaryTextColor: value("--color-text", "#171717"),
+			primaryBorderColor: value("--color-border-strong", "#d4d4d4"),
+			lineColor: value("--color-muted", "#6b6b6b"),
+			secondaryColor: value("--color-fill-strong", "#e8e8e8"),
+			tertiaryColor: value("--color-surface", "#ffffff"),
+			fontFamily: value("--font-body", "sans-serif"),
+		};
+	}
+
+	async function loadMermaid(): Promise<MermaidApi> {
+		mermaidPromise ??= import("mermaid").then((module) => module.default);
+		return mermaidPromise;
+	}
+
+	async function renderDiagrams(): Promise<void> {
+		const theme = currentTheme();
+
+		// First pass: hydrate unrendered <pre class="mermaid"> blocks.
+		const pending = Array.from(
+			document.querySelectorAll<HTMLElement>("pre.mermaid:not([data-processed])"),
+		);
+		// Second pass: any already-rendered diagrams that used the other theme.
+		const stale = Array.from(
+			document.querySelectorAll<HTMLElement>(
+				".mermaid-output[data-source]:not([data-theme='" + theme + "'])",
+			),
+		);
+
+		if (pending.length === 0 && stale.length === 0) return;
+
+		const token = ++renderToken;
+		const mermaid = await loadMermaid();
+		if (token !== renderToken) return;
+
+		mermaid.initialize({
+			startOnLoad: false,
+			securityLevel: "strict",
+			theme: "base",
+			themeVariables: themeVariables(),
+		});
+
+		interface Target {
+			element: HTMLElement;
+			source: string;
+		}
+
+		const targets: Target[] = [];
+
+		for (const block of pending) {
+			const source = block.textContent?.trim();
+			if (!source) {
+				block.dataset.processed = "empty";
+				continue;
+			}
+			targets.push({ element: block, source });
+		}
+
+		for (const output of stale) {
+			const source = output.dataset.source;
+			if (source) targets.push({ element: output, source });
+		}
+
+		for (const [index, { element, source }] of targets.entries()) {
+			try {
+				const { svg } = await mermaid.render(
+					`mermaid-${Date.now()}-${index}`,
+					source,
+				);
+				if (token !== renderToken) return;
+
+				const output = document.createElement("div");
+				output.className = "mermaid-output";
+				output.dataset.source = source;
+				output.dataset.theme = theme;
+				output.innerHTML = svg;
+				element.replaceWith(output);
+			} catch (error) {
+				// Keep the source visible if a diagram is invalid, so no content is lost.
+				element.dataset.processed = "error";
+				console.error("Mermaid render failed:", error);
+			}
+		}
+	}
+
+	void renderDiagrams();
+
+	// The footer switcher toggles classes on <html>; also react to OS changes.
+	const observer = new MutationObserver(() => void renderDiagrams());
+	observer.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["class"],
+	});
+
+	window
+		.matchMedia("(prefers-color-scheme: dark)")
+		.addEventListener("change", () => void renderDiagrams());
+</script>

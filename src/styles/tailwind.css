@@ -1,0 +1,98 @@
+/*
+  tailwind.css -- Tailwind CSS v4 utilities + typography plugin.
+
+  Loaded after tokens.css/theme.css in Base.astro. Preflight is intentionally
+  omitted: the site already has a carefully tuned base layer, and Tailwind is
+  used here only for layout utilities (max-w-3xl / max-w-5xl) and the
+  typography plugin's prose styles.
+
+  Layer order puts theme < base < components < utilities, so Tailwind
+  utilities beat the site's @layer base defaults while theme.css (unlayered)
+  still wins over everything in a layer.
+*/
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@plugin "@tailwindcss/typography";
+
+/* Match the site's footer theme switcher (`:root.dark / :root.light`). */
+@custom-variant dark (&:where(:root.dark, :root.dark *));
+
+@theme inline {
+	--font-sans: var(--font-body);
+	--font-mono: var(--font-mono);
+	--color-canvas: var(--color-bg);
+	--color-surface: var(--color-surface);
+	--color-ink: var(--color-text);
+	--color-ink-muted: var(--color-muted);
+	--color-line: var(--color-border);
+}
+
+/*
+  Tailwind typography colors mapped to the site's design tokens. The plugin's
+  `prose` class owns text styling; these variables keep it on-brand in both
+  light and dark mode.
+*/
+@layer utilities {
+	.prose {
+		--tw-prose-body: var(--prose-color, var(--color-text));
+		--tw-prose-headings: var(--color-text);
+		--tw-prose-lead: var(--color-text-secondary);
+		--tw-prose-links: var(--color-text);
+		--tw-prose-bold: var(--color-text);
+		--tw-prose-counters: var(--color-muted);
+		--tw-prose-bullets: var(--color-muted);
+		--tw-prose-hr: var(--color-border);
+		--tw-prose-quotes: var(--color-text);
+		--tw-prose-quote-borders: var(--color-border-strong);
+		--tw-prose-captions: var(--color-muted);
+		--tw-prose-code: var(--color-text);
+		--tw-prose-pre-code: var(--color-text);
+		--tw-prose-pre-bg: var(--color-fill);
+		--tw-prose-th-borders: var(--color-border-strong);
+		--tw-prose-td-borders: var(--color-border);
+	}
+
+	/*
+	  Code blocks and diagrams break out of the 48rem prose column to a 64rem
+	  (max-w-5xl) canvas, centred on the reading column. The cap keeps them
+	  inside the frame on narrower viewports.
+	*/
+	.content-wide {
+		box-sizing: border-box;
+		width: min(64rem, calc(100vw - 2 * var(--frame-margin)));
+		max-width: 64rem;
+		margin-inline-start: 50%;
+		transform: translateX(-50%);
+	}
+}
+
+/* Unlayered: keep the reading column at max-w-3xl regardless of plugin order. */
+.prose {
+	max-width: 48rem;
+	font-size: var(--font-size-lg);
+	line-height: 1.75;
+}
+
+/*
+  Shiki dual themes. `defaultColor: false` emits --shiki-light / --shiki-dark
+  on every token; light-dark() selects the right one using the same
+  color-scheme the rest of the site follows.
+*/
+.shiki,
+.shiki span {
+	color: light-dark(
+		var(--shiki-light, var(--color-text)),
+		var(--shiki-dark, var(--color-text))
+	) !important;
+	background-color: light-dark(
+		var(--shiki-light-bg, var(--color-fill)),
+		var(--shiki-dark-bg, var(--color-fill))
+	) !important;
+}
+
+.shiki code {
+	font-family: var(--font-mono) !important;
+	font-size: var(--font-size-sm) !important;
+	line-height: 1.7 !important;
+}
