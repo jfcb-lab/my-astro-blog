@@ -48,7 +48,7 @@ jobs:
 
       # Share the built output with the deploy job so it isn't rebuilt there.
       - name: Upload dist
-        uses: actions/upload-artifact@v8
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
