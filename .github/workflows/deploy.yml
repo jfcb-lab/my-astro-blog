@@ -79,7 +79,7 @@ jobs:
         with:
           name: build-artifacts
           path: .
-          .
+          
       - name: Locate migration manifest
         run: find . -name "migrations.json" -maxdepth 4
           
