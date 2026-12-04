@@ -17,6 +17,10 @@
 		{
 			"binding": "MEDIA",
 			"bucket_name": "my-emdash-media",
+		},
+		{
+			"bucket_name": "my-astro-blog-backups",
+			"binding": "my_astro_blog_backups"
 		}
 	],
 	// Co-editing rooms, one Durable Object per entry being edited
