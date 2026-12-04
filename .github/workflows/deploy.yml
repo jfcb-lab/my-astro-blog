@@ -44,10 +44,10 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: build-output
+          name: build-artifacts
           path: |
             dist/
-            .emdash/
+            .emdash/migrations.json
           retention-days: 1
           if-no-files-found: error
 
@@ -77,12 +77,16 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          name: build-output
+          name: build-artifacts
           path: .
+          .
+      - name: Locate migration manifest
+        run: find . -name "migrations.json" -maxdepth 4
           
       - name: Apply D1 database migrations
         run: |
           pnpm emdash migrate DB --remote \
+            --from-config \
             --wrangler-config wrangler.jsonc \
             --expected-target-fingerprint "${{ secrets.D1_TARGET_FINGERPRINT }}"
         env:
