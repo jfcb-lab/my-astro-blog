@@ -74,19 +74,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Download build artifacts
-        uses: actions/download-artifact@v8
-        with:
-          name: build-artifacts
-          path: .
-          
-      - name: Locate migration manifest
-        run: find . -name "migrations.json" -maxdepth 4
-          
+      - name: Build bundle
+        run: pnpm run build
+               
       - name: Apply D1 database migrations
         run: |
           pnpm emdash migrate DB --remote \
-            --from-config \
             --wrangler-config wrangler.jsonc \
             --expected-target-fingerprint "${{ secrets.D1_TARGET_FINGERPRINT }}"
         env:
