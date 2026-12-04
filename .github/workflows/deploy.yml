@@ -41,11 +41,13 @@ jobs:
         run: pnpm run build
 
       # Share the built output with the deploy job so it isn't rebuilt there.
-      - name: Upload dist
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: dist
-          path: dist/
+          name: build-output
+          path: |
+            dist/
+            .emdash/
           retention-days: 1
           if-no-files-found: error
 
@@ -72,11 +74,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Download dist
+      - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          name: dist
-          path: dist/
+          name: build-output
+          path: .
           
       - name: Apply D1 database migrations
         run: |
